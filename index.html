@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Passe-disque</title>
+<meta name="claude:search" content="Application de playlists en français. On décrit ce qu'on veut écouter, une IA propose les titres et l'appli compose la playlist. On peut aussi coller des liens SoundCloud ou YouTube, puis partager par lien, code ou QR code. Interface simple avec deux écrans : playlists et titres. Générateur de playlists, partage de musique, mixtape.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0d0e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Style : graphite, verre dépoli neutre, une seule couleur vive (orange) et des images réalistes de matériel audio. */
+:root{color-scheme:dark;--fond:#0c0d0e;--feuille:#191a1c;--encre:#f4f4f3;--doux:#a9abad;--vif:#ff8552;--orange:#d2420e;
+--verre:#ffffff12;--verre2:#ffffff24;--bord:#ffffff1c;--sombre:#141516}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{background:var(--fond);overflow-x:clip}
+body{margin:0;color:var(--encre);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;position:relative;min-height:100vh;padding:env(safe-area-inset-top,0px) 0 calc(var(--bas,90px) + 28px)}
+body::before{content:"";position:absolute;inset:0 0 auto;height:720px;z-index:-1;background:radial-gradient(70% 46% at 100% 18%,#d2420e2e,#d2420e00),linear-gradient(180deg,#36393b 0,#1b1d1e 46%,#0c0d0e00 100%)}
+main{max-width:760px;margin:auto;padding:20px max(16px,env(safe-area-inset-left,0px))}
+h1,h2{font-weight:500;line-height:1.06;letter-spacing:-.025em;margin:0;overflow-wrap:anywhere}h1{font-size:42px}h2{font-size:25px}p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--bord);border-radius:99px;min-height:50px;padding:10px 20px;background:var(--verre);font-weight:500;position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{opacity:.4}
+.fort,#ouvrirSC{background:var(--orange);border-color:#ff8a5a73;color:#fff;font-weight:600}
+.lien{background:none;border:0;color:var(--doux);text-decoration:underline;padding:0;min-height:44px;font-size:15px}
+input,textarea{width:100%;min-height:52px;border:1px solid var(--bord);border-radius:22px;background:var(--verre);padding:12px 18px}
+::placeholder{color:var(--doux);opacity:1}
+:focus-visible{outline:2.5px solid #fff;outline-offset:2px}
+.doux{color:var(--doux);font-size:15px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border:1px solid var(--bord);background:var(--verre);border-radius:99px;padding:4px}
+.trois button{padding:8px 4px;border-color:transparent;background:none}
+.pile{display:grid;gap:16px}
+
+/* accueil */
+.hero{position:relative;min-height:min(112vw,480px);display:grid;align-content:end;justify-items:start;gap:20px;padding-bottom:8px}
+.hero::before{content:"";position:absolute;z-index:-1;inset:-20px calc(50% - 50vw) 0;background:url(img/accueil.webp) right top/min(118vw,560px) no-repeat;-webkit-mask-image:linear-gradient(#000 45%,#0000 90%);mask-image:linear-gradient(#000 45%,#0000 90%)}
+.hero h1{font-size:clamp(40px,11.5vw,60px)}
+@media(min-width:700px){.hero{min-height:420px}.hero::before{inset-inline:0;background-size:520px;-webkit-mask-image:linear-gradient(90deg,#0000 32%,#000 60%,#000 82%,#0000),linear-gradient(#000 60%,#0000);mask-image:linear-gradient(90deg,#0000 32%,#000 60%,#000 82%,#0000),linear-gradient(#000 60%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}}
+.hero .fort{min-height:58px;padding:12px 38px;font-size:18px}
+.entete{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:34px}
+#playlists{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:16px}
+.carte{display:block;padding:8px 8px 14px;border-radius:28px;text-align:left;font-weight:400}
+.carte strong{display:block;margin:12px 6px 0;font:500 18px/1.2 "Instrument Sans",system-ui,sans-serif;overflow-wrap:anywhere}.carte .doux{margin-left:6px}
+.poch{display:block;aspect-ratio:1;border-radius:21px;overflow:hidden;width:100%;position:relative}
+.poch img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* listes */
+.liste{list-style:none;margin:20px 0 12px;padding:6px;border:1px solid var(--bord);border-radius:28px;background:var(--verre)}
+.liste:empty{display:none}
+.liste li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-radius:22px}
+.liste .lit{background:#ffffff1f}
+.liste .titre{display:grid;grid-template-columns:52px minmax(0,1fr);gap:13px;align-items:center;text-align:left;background:none;border:0;padding:6px;border-radius:22px;font-weight:400}
+.liste .poch{border-radius:16px}
+.liste strong,.liste span.a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.liste strong{font-weight:500}
+.liste .lit .poch::after{content:"";position:absolute;inset:0;background:#0c0d0ea6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='white'%3E%3Crect x='16' y='24' width='5' height='12' rx='2'/%3E%3Crect x='24' y='16' width='5' height='20' rx='2'/%3E%3Crect x='32' y='21' width='5' height='15' rx='2'/%3E%3C/svg%3E")}
+.points{background:none;border:0;padding:0;display:grid;place-items:center;color:var(--doux)}
+.vide{padding:16px}
+
+/* une playlist : la photo en haut, puis le panneau de commandes */
+.barre{text-shadow:0 1px 6px #000;position:relative;z-index:1;display:grid;grid-template-columns:50px 1fr 50px;align-items:center;text-align:center;font-size:15px}
+.rond{width:50px;height:50px;padding:0;display:grid;place-items:center;background:#0c0d0e73;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#pochP{height:min(104vw,480px);margin:-70px calc(50% - 50vw) 0;background:center/cover no-repeat;-webkit-mask-image:linear-gradient(#000 52%,#0000 98%);mask-image:linear-gradient(#000 52%,#0000 98%)}
+@media(min-width:700px){#pochP{margin-inline:0;height:460px;border-radius:34px 34px 0 0}}
+.tete .id{margin-top:-76px;position:relative}
+#infoP{display:inline-block;color:#fff;background:#ffffff29;border:1px solid #ffffff33;border-radius:99px;padding:4px 14px;font-size:14px}
+#nomP{font-size:clamp(34px,9.6vw,48px);font-weight:500;letter-spacing:-.03em;line-height:1.1;border:0;padding:0;min-height:58px;border-radius:6px;background:none;margin-top:6px}
+.tete .deux{margin-top:12px}.tete .deux button{min-height:58px}
+
+/* bas de l'écran */
+#bas{position:fixed;inset:auto 0 0;z-index:5;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#bas>*{pointer-events:auto}
+#lecteur,nav{background:#2b2d2fd9;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid #ffffff2b}
+#lecteur{max-width:736px;margin:0 auto 8px;padding:8px 10px 10px;border-radius:28px}
+#lecteur>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);align-items:center;padding-left:8px}
+#lecteur p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#lecteur button{background:none;border:0;padding:0;display:grid;place-items:center}
+#ouvrirSC{display:block;text-align:center;padding:12px;border-radius:99px;text-decoration:none}
+#cadre iframe{display:block;width:100%;height:120px;border:0;border-radius:18px}
+#cadreYT iframe{display:block;width:100%;height:max(200px,min(27vh,270px));border:0}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:min(290px,100%);margin:auto;border-radius:99px;padding:5px}
+nav button{display:flex;justify-content:center;align-items:center;gap:8px;min-height:50px;padding:4px 8px;font-size:15px;color:var(--doux);background:none;border-color:transparent}
+nav button[aria-current=page]{color:#fff}
+#toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(var(--bas,90px) + 8px);background:#fff;color:var(--sombre);border-radius:24px;padding:8px 20px;min-height:50px;z-index:9;display:flex;gap:16px;align-items:center;width:max-content;max-width:calc(100vw - 32px)}
+#toast button{background:none;border:0;color:#c23a08;font-weight:600;padding:0;flex:none}
+
+/* fenêtres */
+dialog{border:1px solid var(--bord);border-bottom:0;padding:26px 18px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#2c2e30,#191a1c 240px) no-repeat,var(--feuille);color:var(--encre);width:min(480px,100vw);max-width:none;max-height:88dvh;overflow:auto;border-radius:34px 34px 0 0;margin:auto auto 0}
+@media(min-width:600px){dialog{margin:auto;border-radius:34px;border-bottom:1px solid var(--bord)}}
+dialog::backdrop{background:#000000a6}
+dialog h2{font-size:28px}
+.lab{font-weight:500;margin-bottom:8px}
+#envie{height:104px;resize:none}
+#liens{display:grid;grid-template-columns:1fr 1fr;gap:8px}#liens a{background:var(--verre);border:1px solid var(--bord);color:inherit;border-radius:99px;min-height:50px;display:grid;place-items:center;text-decoration:none;font-weight:500}
+#qr{background:#fff;border-radius:22px;padding:16px;width:min(230px,100%);margin:auto}#qr svg{display:block;width:100%;height:auto}
+#code{height:80px;resize:none;font-size:14px;overflow-wrap:anywhere}
+#choix{margin:0}
+.cle{display:grid;gap:8px}.cle ol{margin:0;padding-left:20px}.cle a,#mentions a{color:var(--vif)}.cle code{overflow-wrap:anywhere;font-size:14px}
+/* animations */
+:root{--ressort:cubic-bezier(.3,1.7,.5,1)}
+@supports (transition-timing-function:linear(0,1)){:root{--ressort:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}}
+/* au toucher : le bouton s'enfonce vite, puis revient avec un petit rebond */
+button,#liens a,#ouvrirSC{position:relative;overflow:hidden;isolation:isolate;transition:transform .65s var(--ressort),color .25s,opacity .25s}
+.appui{transform:scale(.93);transition:transform .09s ease-out}
+.titre.appui,.carte.appui{transform:scale(.97)}.fort.appui{transform:scale(.955)}
+/* une lumière part du doigt et s'étale */
+button::after,#liens a::after,#ouvrirSC::after{content:"";position:absolute;z-index:-1;left:var(--x,50%);top:var(--y,50%);width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;pointer-events:none;opacity:0;transform:scale(.35);background:radial-gradient(closest-side,#ffffff59,#ffffff1a 55%,#fff0);transition:opacity .55s,transform .7s cubic-bezier(.2,.8,.3,1)}
+.fort::after,#ouvrirSC::after{background:radial-gradient(closest-side,#ffd9b8d9,#ff9a5c66 50%,#ff9a5c00)}
+.appui::after{opacity:1!important;transform:scale(1.15)!important;transition:opacity .1s,transform .45s cubic-bezier(.2,.8,.3,1)!important}
+button svg{transition:transform .65s var(--ressort)}
+#retour.appui svg,#prec.appui svg{transform:translateX(-4px)}#suiv.appui svg{transform:translateX(4px)}#stop.appui svg{transform:rotate(90deg)}nav .appui svg{transform:scale(1.2)}
+/* la sélection glisse d'un choix à l'autre */
+nav,#minutes{position:relative}nav button,#minutes button{z-index:1}
+.glisse{position:absolute;left:0;top:0;border-radius:99px;background:#ffffff33;border:1px solid #ffffff3d;transition:transform .42s cubic-bezier(.3,1.22,.45,1)}
+/* pendant une attente : un égaliseur à la place du texte */
+button[aria-busy=true]{color:transparent!important;opacity:1}
+button[aria-busy=true]::before{content:"";position:absolute;inset:0;margin:auto;width:44px;height:22px;background:linear-gradient(#fff 0 0) 0 50%/5px 40%,linear-gradient(#fff 0 0) 33.3% 50%/5px 40%,linear-gradient(#fff 0 0) 66.6% 50%/5px 40%,linear-gradient(#fff 0 0) 100% 50%/5px 40%;background-repeat:no-repeat;animation:ondes .9s ease-in-out infinite}
+@keyframes ondes{0%,100%{background-size:5px 30%,5px 75%,5px 45%,5px 90%}25%{background-size:5px 90%,5px 35%,5px 100%,5px 40%}50%{background-size:5px 50%,5px 100%,5px 30%,5px 70%}75%{background-size:5px 100%,5px 50%,5px 80%,5px 30%}}
+.liste .lit .poch::after{background:linear-gradient(#fff 0 0) 15px 36px/5px 12px,linear-gradient(#fff 0 0) 24px 36px/5px 20px,linear-gradient(#fff 0 0) 33px 36px/5px 15px,#0c0d0ea6;background-repeat:no-repeat;background-position:left 15px bottom 16px,left 24px bottom 16px,left 33px bottom 16px,0 0;background-size:5px 12px,5px 20px,5px 15px,auto;animation:joue 1s ease-in-out infinite}
+@keyframes joue{0%,100%{background-size:5px 8px,5px 20px,5px 12px,auto}33%{background-size:5px 19px,5px 9px,5px 17px,auto}66%{background-size:5px 11px,5px 16px,5px 7px,auto}}
+/* les fenêtres montent, le message rebondit */
+dialog{opacity:0;transform:translateY(60px);transition:transform .3s ease-in,opacity .22s,overlay .3s allow-discrete,display .3s allow-discrete}
+dialog[open]{opacity:1;transform:none;transition:transform .5s cubic-bezier(.2,1.15,.35,1),opacity .2s,overlay .5s allow-discrete,display .5s allow-discrete}
+@starting-style{dialog[open]{opacity:0;transform:translateY(120px)}}
+dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
+dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+#toast:not([hidden]){animation:monte .6s var(--ressort)}@keyframes monte{from{opacity:0;transform:translateY(24px) scale(.94)}}
+#v-accueil:not([hidden]),#v-liste:not([hidden]),#v-titres:not([hidden]){animation:entre .35s ease-out}@keyframes entre{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}.appui,.appui svg{transform:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section id="v-accueil">
+  <div class="hero"><h1>Tu veux <br>écouter quoi&nbsp;?</h1><button class="fort" id="generer">Générer</button></div>
+  <div class="entete"><h2>Mes playlists</h2><button id="nouvelle">Playlist vide</button></div>
+  <div id="playlists"></div>
+</section>
+
+<section id="v-liste" hidden>
+  <div class="tete" id="tete">
+    <div class="barre"><button class="rond" id="retour" aria-label="Retour aux playlists"><svg width="20" height="20" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3L5 9l6 6"/></svg></button><span>Playlist</span></div>
+    <div id="pochP" aria-hidden="true"></div>
+    <div class="id"><p id="infoP"></p><input id="nomP" maxlength="80" aria-label="Nom de la playlist" autocomplete="off"></div>
+    <div class="deux"><button class="fort" id="ecouter">Écouter</button><button id="partager">Partager</button></div>
+  </div>
+  <ol class="liste" id="titresP"></ol>
+  <button id="ajouterP" style="width:100%">Ajouter un titre</button>
+  <button class="lien" id="supprP">Supprimer la playlist</button>
+</section>
+
+<section id="v-titres" hidden>
+  <h1>Mes titres</h1>
+  <form class="pile" data-ajout style="margin-top:18px;gap:10px"><input id="lien" aria-label="Lien SoundCloud ou YouTube" placeholder="Colle un lien SoundCloud ou YouTube" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="fort">Ajouter</button></form>
+  <ul class="liste" id="titresB"></ul>
+  <div style="display:flex;gap:20px;flex-wrap:wrap"><button class="lien" id="copieTout">Copier une sauvegarde</button><button class="lien" id="reglages">Clés Google</button></div>
+</section>
+</main>
+
+<div id="bas">
+  <div id="lecteur" hidden>
+    <div><p id="enCours"></p><button id="prec" aria-label="Titre précédent"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3h3v14H3zM17 3v14L7 10z"/></svg></button><button id="suiv" aria-label="Titre suivant"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M14 3h3v14h-3zM3 3v14l10-7z"/></svg></button><button id="stop" aria-label="Fermer le lecteur"><svg width="16" height="16" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
+    <a id="ouvrirSC" target="_blank" rel="noopener" hidden></a>
+    <div id="cadre"></div><div id="cadreYT"></div>
+  </div>
+  <nav aria-label="Écrans"><button data-v="accueil"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/></svg>Playlists</button><button data-v="titres"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Mes titres</button></nav>
+</div>
+<div id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastB"></button></div>
+
+<dialog id="d-gen" aria-labelledby="genT"><div class="pile">
+  <h2 id="genT">Tu veux écouter quoi ?</h2>
+  <textarea id="envie" maxlength="300" aria-labelledby="genT" placeholder="Du rap français calme pour rouler la nuit"></textarea>
+  <div class="trois" id="minutes" role="group" aria-label="Durée"><button data-min="30">30 min</button><button data-min="60">1 h</button><button data-min="120">2 h</button></div>
+  <button class="fort" id="creer">Créer</button>
+  <p class="doux" id="genInfo" role="status"></p>
+</div></dialog>
+
+<dialog id="d-cles" aria-labelledby="clesT"><form class="pile" id="f-cles">
+  <div><h2 id="clesT">Connecter Google</h2><p class="doux">À faire une seule fois. Les clés sont gratuites et restent dans ce navigateur.</p></div>
+  <div class="cle"><label class="lab" for="cleG" style="margin:0">1. Clé Gemini, pour choisir les titres</label>
+    <p class="doux"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Ouvrir AI Studio</a>, puis « Créer une clé API ».</p>
+    <input id="cleG" type="password" autocomplete="off" spellcheck="false" placeholder="Colle la clé Gemini"></div>
+  <div class="cle"><label class="lab" for="cleY" style="margin:0">2. Clé YouTube, pour les écouter</label>
+    <ol class="doux"><li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Activer YouTube Data API v3</a></li><li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Créer des identifiants</a>, puis « Clé API »</li><li>Dans les restrictions, choisis « Sites web » et ajoute <code id="site"></code></li></ol>
+    <input id="cleY" type="password" autocomplete="off" spellcheck="false" placeholder="Colle la clé YouTube"></div>
+  <p id="clesInfo" role="status"></p>
+  <div class="deux"><button class="fort" id="clesOk">Vérifier et garder</button><button type="button" data-ferme>Fermer</button></div>
+  <p class="doux" id="mentions">En utilisant YouTube dans cette appli, tu acceptes les <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">conditions de YouTube</a>. Voir aussi les <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">règles de confidentialité de Google</a>. En version gratuite, Google peut lire tes demandes à Gemini pour améliorer ses produits.</p>
+</form></dialog>
+
+<dialog id="d-titre" aria-labelledby="ficheT"><div class="pile">
+  <div><h2 id="ficheT"></h2><p class="doux" id="ficheA"></p></div>
+  <div><p class="lab">Ouvrir dans</p><div id="liens"></div></div>
+  <div class="deux" id="ficheActes"></div>
+  <button data-ferme class="fort">OK</button>
+</div></dialog>
+
+<dialog id="d-ajout" aria-labelledby="ajT"><div class="pile">
+  <h2 id="ajT">Ajouter un titre</h2>
+  <form class="pile" data-ajout style="gap:10px"><input aria-label="Lien SoundCloud ou YouTube" placeholder="Colle un lien SoundCloud ou YouTube" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="fort">Ajouter</button></form>
+  <div id="choixBloc"><p class="lab">Ou choisis dans tes titres</p><ul class="liste" id="choix"></ul></div>
+  <button data-ferme>Fermer</button>
+</div></dialog>
+
+<dialog id="d-part" aria-labelledby="partT"><div class="pile">
+  <h2 id="partT">Partager</h2>
+  <p class="doux" id="partInfo"></p>
+  <div id="qr"></div>
+  <textarea id="code" readonly aria-label="Lien ou code"></textarea>
+  <div class="deux"><button class="fort" id="copier" autofocus>Copier</button><button id="envoyer">Envoyer</button><button data-ferme>Fermer</button></div>
+</div></dialog>
+
+<script src="core.js"></script>
+<script src="qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
