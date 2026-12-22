@@ -92,7 +92,12 @@ dialog{border:1px solid var(--bord);border-bottom:0;padding:26px 18px calc(18px 
 dialog::backdrop{background:#000000a6}
 dialog h2{font-size:28px}
 .lab{font-weight:500;margin-bottom:8px}
-#envie{height:104px;resize:none}
+#envie{display:block;height:116px;resize:none}
+.lance{display:flex;gap:10px}.micro{width:50px;padding:0;display:grid;place-items:center;flex:none}#parler{width:58px;min-height:58px}
+.dictee{position:relative}.dictee:has(#micro:not([hidden])) #envie{padding-right:72px}#micro{position:absolute;right:9px;bottom:9px}
+/* pendant l'écoute : le micro s'allume et bat doucement */
+#micro[aria-pressed=true]{background:var(--orange);border-color:#ff8a5a73;color:#fff;animation:ecoute 1.4s ease-out infinite}
+@keyframes ecoute{from{box-shadow:0 0 0 0 #ff8552b3}to{box-shadow:0 0 0 16px #ff855200}}
 #liens{display:grid;grid-template-columns:1fr 1fr;gap:8px}#liens a{background:var(--verre);border:1px solid var(--bord);color:inherit;border-radius:99px;min-height:50px;display:grid;place-items:center;text-decoration:none;font-weight:500}
 #qr{background:#fff;border-radius:22px;padding:16px;width:min(230px,100%);margin:auto}#qr svg{display:block;width:100%;height:auto}
 #code{height:80px;resize:none;font-size:14px;overflow-wrap:anywhere}
@@ -135,7 +140,7 @@ dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,dis
 <body>
 <main>
 <section id="v-accueil">
-  <div class="hero"><h1>Tu veux <br>écouter quoi&nbsp;?</h1><button class="fort" id="generer">Générer</button></div>
+  <div class="hero"><h1>Tu veux <br>écouter quoi&nbsp;?</h1><div class="lance"><button class="fort" id="generer">Générer</button><button class="micro" id="parler" aria-label="Demander à la voix" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/></svg></button></div></div>
   <div class="entete"><h2>Mes playlists</h2><button id="nouvelle">Playlist vide</button></div>
   <div id="playlists"></div>
 </section>
@@ -172,7 +177,7 @@ dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,dis
 
 <dialog id="d-gen" aria-labelledby="genT"><div class="pile">
   <h2 id="genT">Tu veux écouter quoi ?</h2>
-  <textarea id="envie" maxlength="300" aria-labelledby="genT" placeholder="Du rap français calme pour rouler la nuit"></textarea>
+  <div class="dictee"><textarea id="envie" maxlength="300" aria-labelledby="genT" placeholder="Du rap français calme pour rouler la nuit"></textarea><button class="micro" id="micro" aria-label="Dicter" aria-pressed="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/></svg></button></div>
   <div class="trois" id="minutes" role="group" aria-label="Durée"><button data-min="30">30 min</button><button data-min="60">1 h</button><button data-min="120">2 h</button></div>
   <button class="fort" id="creer">Créer</button>
   <p class="doux" id="genInfo" role="status"></p>

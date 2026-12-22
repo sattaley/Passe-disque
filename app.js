@@ -238,6 +238,44 @@
     $("d-gen").showModal(); $("envie").focus();
   };
 
+  /* La voix : reconnaissance vocale du navigateur, sans clé. Absente (Firefox, aperçu), les boutons restent cachés. */
+  const Reco = APERCU ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
+  let reco = null;
+  $("micro").hidden = $("parler").hidden = !Reco;
+  const PANNES = {
+    "not-allowed": "Le micro est bloqué. Autorise-le pour ce site dans les réglages du navigateur.",
+    "service-not-allowed": "La dictée est désactivée sur cet appareil. Tu peux écrire ta demande.",
+    "audio-capture": "Aucun micro trouvé. Tu peux écrire ta demande.",
+    "no-speech": "Je n'ai rien entendu. Appuie sur le micro et réessaie.",
+    "network": "La dictée a besoin d'internet. Réessaie, ou écris ta demande.",
+  };
+  function taire() { const r = reco; reco = null; $("micro").setAttribute("aria-pressed", "false"); if (r) r.abort(); }
+  function ecouterVoix() {
+    if (occupe) return;
+    if (reco) return reco.stop();
+    const r = new Reco(), avant = $("envie").value.trim(); let dit = "", panne = "";
+    r.lang = "fr-FR"; r.interimResults = true; r.continuous = false;
+    r.onresult = (e) => {
+      if (reco !== r) return;
+      dit = Array.from(e.results, (x) => x[0].transcript).join("").trim();
+      $("envie").value = [avant, dit].filter(Boolean).join(" ").slice(0, 300);
+    };
+    r.onerror = (e) => { panne = e.error; };
+    r.onend = () => {
+      if (reco !== r) return;
+      taire();
+      if (!dit) return void ($("genInfo").textContent = PANNES[panne] || PANNES["no-speech"]);
+      const m = PD.dureeDite(dit);
+      if (m) { S.gen.minutes = m; voirMinutes(); garder(); }
+      $("genInfo").textContent = "Vérifie ta demande, puis appuie sur Créer.";
+    };
+    reco = r; $("micro").setAttribute("aria-pressed", "true"); $("genInfo").textContent = "Je t'écoute…";
+    try { r.start(); } catch { taire(); $("genInfo").textContent = "Le micro n'a pas démarré. Réessaie."; }
+  }
+  $("micro").onclick = ecouterVoix;
+  $("parler").onclick = () => { $("generer").onclick(); if ($("d-gen").open) { $("micro").focus(); if (!reco) ecouterVoix(); } };
+  $("d-gen").addEventListener("close", taire);
+
   async function creer(envie, id, eviter) {
     if (occupe) return;
     envie = envie.trim();
@@ -273,7 +311,7 @@
       if (!(e instanceof Souci)) console.error(e);
     } finally { occupe = false; attente($("creer"), false); }
   }
-  $("creer").onclick = () => creer($("envie").value);
+  $("creer").onclick = () => { taire(); creer($("envie").value); };
 
   /* ---------- Ajouter ---------- */
 

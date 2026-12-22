@@ -1,5 +1,5 @@
 /* Garde l'appli disponible hors connexion (la musique, elle, demande internet). */
-const CACHE = "passe-disque-8";
+const CACHE = "passe-disque-9";
 const FICHIERS = ["./", "index.html", "core.js", "app.js", "qrcode.js", "manifest.webmanifest", "icone-192.png", "icone-512.png",
   "img/accueil.webp", "img/enceinte.webp", "img/g_enceinte.webp", "img/vinyle.webp", "img/g_vinyle.webp", "img/platine.webp", "img/g_platine.webp", "img/console.webp", "img/g_console.webp", "img/volume.webp", "img/g_volume.webp", "img/lampes.webp", "img/g_lampes.webp", "img/guitare.webp", "img/g_guitare.webp", "img/piano.webp", "img/g_piano.webp"];
 

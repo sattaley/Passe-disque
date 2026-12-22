@@ -188,7 +188,20 @@ Réponds seulement avec ce JSON : {"nom": "...", "titres": [{"artiste": "...", "
     return m ? m[1] : null;
   }
 
-  const api = { DUREE_INCONNUE, SCHEMA, genre, recherche, lireLien, versUrl, titreDepuisCle, nettoyer, duree, total, combien, consigne, lireReponse, classer, dureeISO, lireNomVideo, mots, coderPlaylist, coderSauvegarde, decoder, trouverCode };
+  // Durée dite à voix haute, ramenée au choix le plus proche. « à 2 h du matin » est un moment, pas une durée.
+  function dureeDite(texte) {
+    const N = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, trente: 30, quarante: 40, "quarante-cinq": 45, vingt: 20, soixante: 60 };
+    const re = /(^|[^\s]+\s+)(?:(une\s+)?demi[e]?[-\s]heure|(\d+|une?|deux|trois|quatre|trente|vingt|quarante-cinq|quarante|soixante)\s*(heures?|h|minutes?|min)(?![a-zà-ÿ])\s*(\d+|et demie?)?)(\s+(?:du|de l)\s*['’]?\s*(?:matin|soir|aprem|après))?/gi;
+    for (const m of String(texte).matchAll(re)) {
+      if (m[6] || /^(à|a|vers|est|jusqu'à|dès)\s/i.test(m[1])) continue;
+      let min = 30;
+      if (m[3]) { const n = +m[3] || N[m[3].toLowerCase()]; min = /^h/i.test(m[4]) ? n * 60 + (/demi/.test(m[5]) ? 30 : +m[5] || 0) : n; }
+      return min <= 40 ? 30 : min < 90 ? 60 : 120;
+    }
+    return 0;
+  }
+
+  const api = { dureeDite, DUREE_INCONNUE, SCHEMA, genre, recherche, lireLien, versUrl, titreDepuisCle, nettoyer, duree, total, combien, consigne, lireReponse, classer, dureeISO, lireNomVideo, mots, coderPlaylist, coderSauvegarde, decoder, trouverCode };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PD = api;
 })(typeof self !== "undefined" ? self : this);
