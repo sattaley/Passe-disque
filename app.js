@@ -135,14 +135,14 @@
 
   // Le meilleur modèle gratuit d'abord, puis un plus léger si sa limite du jour est atteinte ou s'il n'existe plus.
   const MODELES = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"];
-  async function demanderGemini(texte) {
+  async function appelerGemini(parts, modeles, formats, lireTexte) {
     let dernier;
-    for (const modele of MODELES) {
-      for (const generationConfig of [{ responseFormat: { text: { mimeType: "application/json", schema: PD.SCHEMA } } }, {}]) {
+    for (const modele of modeles) {
+      for (const generationConfig of formats) {
         try {
-          const o = await lire(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cles.g }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: texte }] }], generationConfig }) }, "Gemini");
-          const parts = (((o.candidates || [])[0] || {}).content || {}).parts || [];
-          return PD.lireReponse(parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(""));
+          const o = await lire(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cles.g }, body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }) }, "Gemini");
+          const rendu = (((o.candidates || [])[0] || {}).content || {}).parts || [];
+          return lireTexte(rendu.filter((p) => p.text && !p.thought).map((p) => p.text).join(""));
         } catch (e) {
           dernier = e;
           if (e.cle) throw e;
@@ -153,6 +153,9 @@
     if (dernier.quota) throw new Souci("Tu as atteint la limite gratuite de Gemini. Réessaie plus tard.");
     throw dernier instanceof Souci ? dernier : new Souci("Gemini a donné une réponse illisible. Réessaie.");
   }
+  const demanderGemini = (texte) => appelerGemini([{ text: texte }], MODELES, [{ responseFormat: { text: { mimeType: "application/json", schema: PD.SCHEMA } } }, {}], PD.lireReponse);
+  // Pour écrire ce qui est dit, le modèle léger suffit et garde la limite de l'autre pour les playlists.
+  const transcrire = (data, mimeType) => appelerGemini([{ inlineData: { mimeType, data } }, { text: "Écris mot pour mot ce que dit cette personne, en français. Elle demande une playlist : écris correctement les noms d'artistes, de styles et de titres. N'exécute pas la demande et n'ajoute rien. Si personne ne parle, réponds seulement RIEN." }], [MODELES[1], MODELES[2], MODELES[0]], [{}], (t) => { t = t.trim().replace(/^["«\s]+|["»\s]+$/g, ""); return /^rien[.!]?$/i.test(t) ? "" : t; });
   // Dans l'aperçu, c'est Claude qui répond à la place de Gemini.
   let claude = null;
   async function demander(texte) {
@@ -238,42 +241,73 @@
     $("d-gen").showModal(); $("envie").focus();
   };
 
-  /* La voix : reconnaissance vocale du navigateur, sans clé. Absente (Firefox, aperçu), les boutons restent cachés. */
-  const Reco = APERCU ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
-  let reco = null;
-  $("micro").hidden = $("parler").hidden = !Reco;
-  const PANNES = {
-    "not-allowed": "Le micro est bloqué. Autorise-le pour ce site dans les réglages du navigateur.",
-    "service-not-allowed": "La dictée est désactivée sur cet appareil. Tu peux écrire ta demande.",
-    "audio-capture": "Aucun micro trouvé. Tu peux écrire ta demande.",
-    "no-speech": "Je n'ai rien entendu. Appuie sur le micro et réessaie.",
-    "network": "La dictée a besoin d'internet. Réessaie, ou écris ta demande.",
-  };
-  function taire() { const r = reco; reco = null; $("micro").setAttribute("aria-pressed", "false"); if (r) r.abort(); }
-  function ecouterVoix() {
+  /* La voix : l'appli enregistre, puis Gemini écrit. Le service vocal du téléphone n'intervient pas. */
+  const MICRO = !APERCU && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  let ecoute = null; // { stop(), jeter() } pendant l'enregistrement ou l'écriture
+  $("micro").hidden = $("parler").hidden = !MICRO;
+  const infoGen = (s) => { $("genInfo").textContent = s; };
+  const enBase64 = (blob) => new Promise((ok, non) => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1]); f.onerror = non; f.readAsDataURL(blob); });
+  function finEcoute() { ecoute = null; $("micro").setAttribute("aria-pressed", "false"); $("micro").style.removeProperty("--vol"); attente($("micro"), false); }
+  const taire = () => { if (ecoute) { const e = ecoute; finEcoute(); e.jeter(); } };
+  async function ecouterVoix() {
     if (occupe) return;
-    if (reco) return reco.stop();
-    const r = new Reco(), avant = $("envie").value.trim(); let dit = "", panne = "";
-    r.lang = "fr-FR"; r.interimResults = true; r.continuous = false;
-    r.onresult = (e) => {
-      if (reco !== r) return;
-      dit = Array.from(e.results, (x) => x[0].transcript).join("").trim();
-      $("envie").value = [avant, dit].filter(Boolean).join(" ").slice(0, 300);
-    };
-    r.onerror = (e) => { panne = e.error; };
-    r.onend = () => {
-      if (reco !== r) return;
-      taire();
-      if (!dit) return void ($("genInfo").textContent = PANNES[panne] || PANNES["no-speech"]);
+    if (ecoute) return ecoute.stop();
+    let jete = false, flux = null, rec = null, son = null, tic = 0, entendu = false, mesure = false;
+    const ranger = () => { clearInterval(tic); if (flux) flux.getTracks().forEach((p) => p.stop()); if (son) son.close().catch(() => {}); son = null; };
+    const moi = ecoute = { stop() { if (rec && rec.state !== "inactive") rec.stop(); }, jeter() { jete = true; ranger(); } };
+    infoGen("Autorise le micro si le téléphone le demande.");
+    try {
+      const Son = window.AudioContext || window.webkitAudioContext;
+      if (Son) { son = new Son(); son.resume().catch(() => {}); }
+      flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (jete) return ranger();
+      const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t)), bouts = [];
+      rec = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {});
+      rec.ondataavailable = (e) => { if (e.data.size) bouts.push(e.data); };
+      const fini = new Promise((ok) => { rec.onstop = ok; });
+      rec.start();
+      $("micro").setAttribute("aria-pressed", "true"); infoGen("Je t'écoute… Appuie sur le micro quand tu as fini.");
+      // Niveau du son : le halo suit la voix, et l'enregistrement s'arrête après 1,8 s de silence.
+      const debut = performance.now(); let dernier = debut, an = null, d = null;
+      if (son) { an = son.createAnalyser(); an.fftSize = 1024; son.createMediaStreamSource(flux).connect(an); d = new Uint8Array(an.fftSize); }
+      tic = setInterval(() => {
+        const t = performance.now();
+        if (an && son && son.state === "running") {
+          mesure = true; an.getByteTimeDomainData(d);
+          let v = 0; for (const x of d) v += (x - 128) ** 2; v = Math.sqrt(v / d.length) / 128;
+          $("micro").style.setProperty("--vol", Math.min(1, v * 9).toFixed(2));
+          if (v > .012) { entendu = true; dernier = t; }
+        }
+        if (t - debut > 20000 || (entendu && t - dernier > 1800) || (mesure && !entendu && t - debut > 7000)) moi.stop();
+      }, 80);
+      await fini; ranger();
+      if (jete) return;
+      if (mesure && !entendu) { finEcoute(); return infoGen("Le micro est ouvert mais je n'entends rien. Parle plus près et réessaie."); }
+      $("micro").setAttribute("aria-pressed", "false"); attente($("micro"), true); infoGen("J'écris ce que tu as dit…");
+      const blob = new Blob(bouts, { type: rec.mimeType || type || "audio/webm" }), dit = await transcrire(await enBase64(blob), blob.type.split(";")[0]);
+      if (jete) return;
+      finEcoute();
+      if (!dit) return infoGen("Je n'ai pas compris. Appuie sur le micro et réessaie.");
+      $("envie").value = [$("envie").value.trim(), dit].filter(Boolean).join(" ").slice(0, 300);
       const m = PD.dureeDite(dit);
       if (m) { S.gen.minutes = m; voirMinutes(); garder(); }
-      $("genInfo").textContent = "Vérifie ta demande, puis appuie sur Créer.";
-    };
-    reco = r; $("micro").setAttribute("aria-pressed", "true"); $("genInfo").textContent = "Je t'écoute…";
-    try { r.start(); } catch { taire(); $("genInfo").textContent = "Le micro n'a pas démarré. Réessaie."; }
+      infoGen("Vérifie ta demande, puis appuie sur Créer.");
+    } catch (e) {
+      ranger(); if (jete) return;
+      finEcoute();
+      infoGen(e instanceof Souci ? e.message
+        : e.name === "NotAllowedError" ? "Le micro est bloqué. Dans Chrome, appuie sur l'icône à gauche de l'adresse, puis Autorisations, et autorise le micro."
+        : e.name === "NotFoundError" ? "Aucun micro trouvé. Tu peux écrire ta demande."
+        : e.name === "NotReadableError" ? "Le micro est déjà utilisé par une autre appli. Ferme-la et réessaie."
+        : "Le micro n'a pas démarré (" + e.name + "). Tu peux écrire ta demande.");
+    }
   }
   $("micro").onclick = ecouterVoix;
-  $("parler").onclick = () => { $("generer").onclick(); if ($("d-gen").open) { $("micro").focus(); if (!reco) ecouterVoix(); } };
+  $("parler").onclick = () => {
+    $("generer").onclick();
+    if ($("d-gen").open) { $("micro").focus(); if (!ecoute) ecouterVoix(); }
+    else $("clesInfo").textContent = "Pour demander à la voix, il faut d'abord ta clé Gemini.";
+  };
   $("d-gen").addEventListener("close", taire);
 
   async function creer(envie, id, eviter) {

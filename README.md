@@ -43,7 +43,7 @@ Puis ouvre http://localhost:8000 (si la clé YouTube est limitée à un site, aj
 ## À savoir
 
 - YouTube accorde 100 recherches par jour, soit environ 6 playlists de 1 h. L'appli garde les vidéos trouvées 30 jours pour en économiser. Remise à zéro vers 9 h en France.
-- La dictée (bouton micro) utilise la reconnaissance vocale du navigateur. Dans Chrome, la voix est en général envoyée à Google pour être transcrite. Le bouton est caché si le navigateur ne sait pas le faire.
+- La demande à la voix : l'appli enregistre (20 s au plus), puis envoie l'audio à Gemini, qui l'écrit. Rien n'est gardé dans l'appli.
 - Pour changer de modèle Gemini : la ligne `MODELES` dans `app.js`.
 - Les playlists sont enregistrées dans le navigateur. Pense à « Copier une sauvegarde » (en bas de Mes titres).
-- Après une modification, change `passe-disque-9` en `passe-disque-10` dans `sw.js`.
+- Après une modification, change `passe-disque-10` en `passe-disque-11` dans `sw.js`.

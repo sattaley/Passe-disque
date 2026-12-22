@@ -95,9 +95,8 @@ dialog h2{font-size:28px}
 #envie{display:block;height:116px;resize:none}
 .lance{display:flex;gap:10px}.micro{width:50px;padding:0;display:grid;place-items:center;flex:none}#parler{width:58px;min-height:58px}
 .dictee{position:relative}.dictee:has(#micro:not([hidden])) #envie{padding-right:72px}#micro{position:absolute;right:9px;bottom:9px}
-/* pendant l'écoute : le micro s'allume et bat doucement */
-#micro[aria-pressed=true]{background:var(--orange);border-color:#ff8a5a73;color:#fff;animation:ecoute 1.4s ease-out infinite}
-@keyframes ecoute{from{box-shadow:0 0 0 0 #ff8552b3}to{box-shadow:0 0 0 16px #ff855200}}
+/* pendant l'écoute : le halo suit le volume de la voix */
+#micro[aria-pressed=true]{background:var(--orange);border-color:#ff8a5a73;color:#fff;box-shadow:0 0 0 calc(3px + var(--vol,0)*20px) #ff855266;transition:box-shadow .12s linear}#micro[aria-busy=true]::before{width:26px;height:18px;background-size:4px 40%}
 #liens{display:grid;grid-template-columns:1fr 1fr;gap:8px}#liens a{background:var(--verre);border:1px solid var(--bord);color:inherit;border-radius:99px;min-height:50px;display:grid;place-items:center;text-decoration:none;font-weight:500}
 #qr{background:#fff;border-radius:22px;padding:16px;width:min(230px,100%);margin:auto}#qr svg{display:block;width:100%;height:auto}
 #code{height:80px;resize:none;font-size:14px;overflow-wrap:anywhere}
