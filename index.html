@@ -95,6 +95,7 @@ dialog h2{font-size:28px}
 #envie{display:block;height:116px;resize:none}
 .lance{display:flex;gap:10px}.micro{width:50px;padding:0;display:grid;place-items:center;flex:none}#parler{width:58px;min-height:58px}
 .dictee{position:relative}.dictee:has(#micro:not([hidden])) #envie{padding-right:72px}#micro{position:absolute;right:9px;bottom:9px}
+#voixInfo{font-weight:500;padding:12px 16px;border-radius:18px;background:var(--verre);border:1px solid var(--bord)}#voixInfo.souci{border-color:var(--vif);background:#d2420e33}
 /* pendant l'écoute : le halo suit le volume de la voix */
 #micro[aria-pressed=true]{background:var(--orange);border-color:#ff8a5a73;color:#fff;box-shadow:0 0 0 calc(3px + var(--vol,0)*20px) #ff855266;transition:box-shadow .12s linear}#micro[aria-busy=true]::before{width:26px;height:18px;background-size:4px 40%}
 #liens{display:grid;grid-template-columns:1fr 1fr;gap:8px}#liens a{background:var(--verre);border:1px solid var(--bord);color:inherit;border-radius:99px;min-height:50px;display:grid;place-items:center;text-decoration:none;font-weight:500}
@@ -161,7 +162,7 @@ dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,dis
   <form class="pile" data-ajout style="margin-top:18px;gap:10px"><input id="lien" aria-label="Lien SoundCloud ou YouTube" placeholder="Colle un lien SoundCloud ou YouTube" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="fort">Ajouter</button></form>
   <ul class="liste" id="titresB"></ul>
   <div style="display:flex;gap:20px;flex-wrap:wrap"><button class="lien" id="copieTout">Copier une sauvegarde</button><button class="lien" id="reglages">Clés Google</button></div>
-  <p class="doux" id="version">Version 11</p>
+  <p class="doux" id="version">Version 12</p>
 </section>
 </main>
 
@@ -178,6 +179,7 @@ dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,dis
 <dialog id="d-gen" aria-labelledby="genT"><div class="pile">
   <h2 id="genT">Tu veux écouter quoi ?</h2>
   <div class="dictee"><textarea id="envie" maxlength="300" aria-labelledby="genT" placeholder="Du rap français calme pour rouler la nuit"></textarea><button class="micro" id="micro" aria-label="Dicter" aria-pressed="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/></svg></button></div>
+  <p id="voixInfo" role="status" hidden></p>
   <div class="trois" id="minutes" role="group" aria-label="Durée"><button data-min="30">30 min</button><button data-min="60">1 h</button><button data-min="120">2 h</button></div>
   <button class="fort" id="creer">Créer</button>
   <p class="doux" id="genInfo" role="status"></p>
@@ -218,8 +220,8 @@ dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,dis
   <div class="deux"><button class="fort" id="copier" autofocus>Copier</button><button id="envoyer">Envoyer</button><button data-ferme>Fermer</button></div>
 </div></dialog>
 
-<script src="core.js?v=11"></script>
-<script src="qrcode.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="core.js?v=12"></script>
+<script src="qrcode.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
