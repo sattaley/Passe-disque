@@ -243,6 +243,8 @@
 
   /* La voix : l'appli enregistre, puis Gemini écrit. Le service vocal du téléphone n'intervient pas. */
   const MICRO = !APERCU && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  // Ancienne page restée en mémoire avec un code plus récent : on recharge une fois au lieu de tout bloquer.
+  if (!$("micro")) { try { if (!sessionStorage.recharge) { sessionStorage.recharge = "1"; location.reload(); } } catch { /* tant pis */ } throw new Error("Nouvelle version, page à recharger"); }
   let ecoute = null; // { stop(), jeter() } pendant l'enregistrement ou l'écriture
   $("micro").hidden = $("parler").hidden = !MICRO;
   const infoGen = (s) => { $("genInfo").textContent = s; };
@@ -250,17 +252,19 @@
   function finEcoute() { ecoute = null; $("micro").setAttribute("aria-pressed", "false"); $("micro").style.removeProperty("--vol"); attente($("micro"), false); }
   const taire = () => { if (ecoute) { const e = ecoute; finEcoute(); e.jeter(); } };
   async function ecouterVoix() {
-    if (occupe) return;
+    if (occupe) return infoGen("Une playlist est déjà en cours de création. Attends un instant.");
     if (ecoute) return ecoute.stop();
     let jete = false, flux = null, rec = null, son = null, tic = 0, entendu = false, mesure = false;
     const ranger = () => { clearInterval(tic); if (flux) flux.getTracks().forEach((p) => p.stop()); if (son) son.close().catch(() => {}); son = null; };
     const moi = ecoute = { stop() { if (rec && rec.state !== "inactive") rec.stop(); }, jeter() { jete = true; ranger(); } };
+    $("micro").setAttribute("aria-pressed", "true"); // réponse immédiate au doigt
     infoGen("Autorise le micro si le téléphone le demande.");
+    const patience = setTimeout(() => { if (ecoute === moi && !rec) infoGen("Le téléphone ne répond pas à la demande de micro. Ouvre l'appli dans Chrome, ou appuie dans la case et utilise le micro de ton clavier."); }, 7000);
     try {
       const Son = window.AudioContext || window.webkitAudioContext;
       if (Son) { son = new Son(); son.resume().catch(() => {}); }
       flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (jete) return ranger();
+      clearTimeout(patience); if (jete) return ranger();
       const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t)), bouts = [];
       rec = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {});
       rec.ondataavailable = (e) => { if (e.data.size) bouts.push(e.data); };
@@ -278,25 +282,24 @@
           $("micro").style.setProperty("--vol", Math.min(1, v * 9).toFixed(2));
           if (v > .012) { entendu = true; dernier = t; }
         }
-        if (t - debut > 20000 || (entendu && t - dernier > 1800) || (mesure && !entendu && t - debut > 7000)) moi.stop();
+        if (t - debut > 20000 || (entendu && t - dernier > 1800) || (mesure && !entendu && t - debut > 9000)) moi.stop();
       }, 80);
       await fini; ranger();
       if (jete) return;
-      if (mesure && !entendu) { finEcoute(); return infoGen("Le micro est ouvert mais je n'entends rien. Parle plus près et réessaie."); }
       $("micro").setAttribute("aria-pressed", "false"); attente($("micro"), true); infoGen("J'écris ce que tu as dit…");
       const blob = new Blob(bouts, { type: rec.mimeType || type || "audio/webm" }), dit = await transcrire(await enBase64(blob), blob.type.split(";")[0]);
       if (jete) return;
       finEcoute();
-      if (!dit) return infoGen("Je n'ai pas compris. Appuie sur le micro et réessaie.");
+      if (!dit) return infoGen(mesure && !entendu ? "Le micro est ouvert mais je n'entends rien. Coupe tes écouteurs Bluetooth, ou utilise le micro de ton clavier." : "Je n'ai pas compris. Appuie sur le micro et réessaie.");
       $("envie").value = [$("envie").value.trim(), dit].filter(Boolean).join(" ").slice(0, 300);
       const m = PD.dureeDite(dit);
       if (m) { S.gen.minutes = m; voirMinutes(); garder(); }
       infoGen("Vérifie ta demande, puis appuie sur Créer.");
     } catch (e) {
-      ranger(); if (jete) return;
+      clearTimeout(patience); ranger(); if (jete) return;
       finEcoute();
       infoGen(e instanceof Souci ? e.message
-        : e.name === "NotAllowedError" ? "Le micro est bloqué. Dans Chrome, appuie sur l'icône à gauche de l'adresse, puis Autorisations, et autorise le micro."
+        : e.name === "NotAllowedError" ? "Le micro est bloqué. Dans Chrome, appuie sur l'icône à gauche de l'adresse, puis Autorisations, et autorise le micro. Sinon, utilise le micro de ton clavier."
         : e.name === "NotFoundError" ? "Aucun micro trouvé. Tu peux écrire ta demande."
         : e.name === "NotReadableError" ? "Le micro est déjà utilisé par une autre appli. Ferme-la et réessaie."
         : "Le micro n'a pas démarré (" + e.name + "). Tu peux écrire ta demande.");

@@ -46,4 +46,4 @@ Puis ouvre http://localhost:8000 (si la clé YouTube est limitée à un site, aj
 - La demande à la voix : l'appli enregistre (20 s au plus), puis envoie l'audio à Gemini, qui l'écrit. Rien n'est gardé dans l'appli.
 - Pour changer de modèle Gemini : la ligne `MODELES` dans `app.js`.
 - Les playlists sont enregistrées dans le navigateur. Pense à « Copier une sauvegarde » (en bas de Mes titres).
-- Après une modification, change `passe-disque-10` en `passe-disque-11` dans `sw.js`.
+- Après une modification, passe de 11 à 12 à deux endroits : `passe-disque-11` dans `sw.js`, puis `?v=11` et « Version 11 » dans `index.html`.
